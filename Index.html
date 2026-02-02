@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+</head>
+<body>
+    <style>
+
+.stage{
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+}
+
+.circle{
+  position: absolute;
+  left: -5%;
+  top: 50%;
+  width: 900px;
+  height: 900px;
+  transform: translate(-50%, -50%);
+}
+
+/* Responsive Circle Sizes */
+@media (max-width: 1200px) {
+  .circle {
+    width: 700px;
+    height: 700px;
+  }
+}
+
+@media (max-width: 992px) {
+  .circle {
+    width: 500px;
+    height: 500px;
+    position: absolute;
+  left: -10%;
+  top: 50%;
+  }
+}
+
+@media (max-width: 768px) {
+  .circle {
+    width: 350px;
+    height: 350px;
+    position: absolute;
+  left: -15%;
+  top: 50%;
+  }
+}
+
+@media (max-width: 480px) {
+  .circle {
+    width: 250px;
+    height: 250px;
+    position: absolute;
+  left: -18%;
+  top: 50%;
+  }
+}
+
+/* Item Styles */
+.item{
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform-origin: 0 0;
+  cursor: pointer;
+  white-space: nowrap;
+  display: block;
+  gap: 0;
+  align-items: center;
+  transition: opacity .3s;
+}
+
+/* Optional: scale items smaller on mobile */
+@media (max-width: 768px) {
+  .item{
+    transform: scale(0.7);
+  }
+}
+
+@media (max-width: 480px) {
+  .item{
+    transform: scale(0.5);
+  }
+}
+
+</style>
+
+
+
+<style>
+.circle {
+  touch-action: pan-y;
+}
+</style>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+
+<script>
+/* =========================
+   SETUP
+========================= */
+const items = document.querySelectorAll(".item");
+const total = items.length;
+const circle = document.querySelector(".circle"); // ✅ your class
+
+let radius = 300;
+let rotation = 0;
+let rotationVelocity = 0;
+
+const maxVelocity = 0.06;
+const baseSpin = 0.002;
+
+/* =========================
+   RESPONSIVE RADIUS
+========================= */
+function updateRadius() {
+  const w = window.innerWidth;
+  if (w <= 480) radius = 150;
+  else if (w <= 768) radius = 250;
+  else if (w <= 992) radius = 350;
+  else if (w <= 1200) radius = 500;
+  else radius = 300;
+}
+updateRadius();
+window.addEventListener("resize", updateRadius);
+
+/* =========================
+   VISIBILITY CHECK (NEW)
+========================= */
+function isCircleVisible() {
+  if (!circle) return false;
+  const rect = circle.getBoundingClientRect();
+  return rect.top < window.innerHeight && rect.bottom > 0;
+}
+
+/* =========================
+   LAYOUT
+========================= */
+function layout() {
+  items.forEach((item, i) => {
+    const angle = (i / total) * Math.PI * 2 + rotation;
+
+    gsap.set(item, {
+      x: Math.cos(angle) * radius,
+      y: Math.sin(angle) * radius,
+      rotation: angle * 180 / Math.PI
+    });
+  });
+}
+
+/* =========================
+   ROTATION ENGINE
+========================= */
+gsap.ticker.add(() => {
+  rotation += rotationVelocity + baseSpin;
+  rotationVelocity *= 0.95;
+  layout();
+});
+
+/* =========================
+   SCROLL CONTROL (DESKTOP)
+========================= */
+window.addEventListener("wheel", e => {
+  e.preventDefault();
+  rotationVelocity -= e.deltaY * 0.0016;
+  rotationVelocity = gsap.utils.clamp(
+    -maxVelocity,
+    maxVelocity,
+    rotationVelocity
+  );
+}, { passive: false });
+
+/* =========================
+   TOUCH CONTROL (MOBILE)
+========================= */
+let lastTouchY = 0;
+
+window.addEventListener("touchstart", e => {
+  lastTouchY = e.touches[0].clientY;
+}, { passive: true });
+
+window.addEventListener("touchmove", e => {
+
+  // ✅ ONLY block scroll when .circle is visible
+  if (!isCircleVisible()) return;
+
+  e.preventDefault(); // 🔥 original power kept
+
+  const y = e.touches[0].clientY;
+  const delta = lastTouchY - y;
+
+  rotationVelocity -= delta * 0.003;
+
+  rotationVelocity = gsap.utils.clamp(
+    -maxVelocity,
+    maxVelocity,
+    rotationVelocity
+  );
+
+  lastTouchY = y;
+
+}, { passive: false });
+
+/* =========================
+   MAGNETIC HOVER IMAGE
+========================= */
+items.forEach(item => {
+  const imgWrap = item.querySelector(".item-img");
+  if (!imgWrap) return;
+
+  gsap.set(imgWrap, {
+    xPercent: -50,
+    yPercent: -50,
+    scale: 0.8,
+    opacity: 0
+  });
+
+  const xTo = gsap.quickTo(imgWrap, "x", { duration: 0.5, ease: "power3.out" });
+  const yTo = gsap.quickTo(imgWrap, "y", { duration: 0.5, ease: "power3.out" });
+
+  let lastX = 0;
+
+  if (!("ontouchstart" in window)) {
+    window.addEventListener("mousemove", e => {
+      xTo(e.clientX);
+      yTo(e.clientY);
+      imgWrap.rotation = (e.clientX - lastX) * 0.2;
+      lastX = e.clientX;
+    });
+  }
+
+  item.addEventListener("mouseenter", () => {
+    gsap.to(imgWrap, {
+      opacity: 1,
+      scale: 1,
+      duration: 0.5,
+      ease: "elastic.out(1,0.6)"
+    });
+  });
+
+  item.addEventListener("mouseleave", () => {
+    gsap.to(imgWrap, {
+      opacity: 0,
+      scale: 0.75,
+      duration: 0.4,
+      ease: "power2.out"
+    });
+  });
+
+  gsap.to(imgWrap, {
+    y: "+=12",
+    duration: 2 + Math.random() * 2,
+    repeat: -1,
+    yoyo: true,
+    ease: "sine.inOut"
+  });
+});
+</script>
+
+
+
+
+
+<!-- Hero Text show and hide with mouser hover over !-->
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+
+  const heroes = document.querySelectorAll(".hero-section");
+  const headings = document.querySelectorAll(".heading-first");
+  const menus = document.querySelectorAll(".menu-");
+
+  let hideTimer;
+
+  function showText() {
+    gsap.to([...headings, ...menus], {
+      opacity: 1,
+      duration: 0.6,
+      ease: "power3.out",
+      overwrite: "auto"
+    });
+  }
+
+  function hideText() {
+    gsap.to([...headings, ...menus], {
+      opacity: 0,
+      duration: 0.8,
+      ease: "power3.inOut",
+      overwrite: "auto"
+    });
+  }
+
+  function startTimer() {
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(hideText, 5000);
+  }
+
+  /* INITIAL LOAD */
+  showText();
+  startTimer();
+
+  /* HERO INTERACTION */
+  heroes.forEach(hero => {
+    hero.addEventListener("mousemove", () => {
+      showText();
+      startTimer();
+    });
+
+    hero.addEventListener("mouseenter", () => {
+      showText();
+      startTimer();
+    });
+  });
+
+});
+</script>
+
+<!-- Hero Text show and hide with mouser hover over !-->
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+
+  const heroes = document.querySelectorAll(".hero-section");
+  const headings = document.querySelectorAll(".heading-first");
+  const menus = document.querySelectorAll(".menu-");
+
+  let hideTimer;
+
+  function showText() {
+    gsap.to([...headings, ...menus], {
+      opacity: 1,
+      duration: 0.6,
+      ease: "power3.out",
+      overwrite: "auto"
+    });
+  }
+
+  function hideText() {
+    gsap.to([...headings, ...menus], {
+      opacity: 0,
+      duration: 0.8,
+      ease: "power3.inOut",
+      overwrite: "auto"
+    });
+  }
+
+  function startTimer() {
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(hideText, 5000);
+  }
+
+  /* INITIAL LOAD */
+  showText();
+  startTimer();
+
+  /* HERO INTERACTION */
+  heroes.forEach(hero => {
+    hero.addEventListener("mousemove", () => {
+      showText();
+      startTimer();
+    });
+
+    hero.addEventListener("mouseenter", () => {
+      showText();
+      startTimer();
+    });
+  });
+
+});
+</script>
+
+
+
+
+</body>
+</html>
